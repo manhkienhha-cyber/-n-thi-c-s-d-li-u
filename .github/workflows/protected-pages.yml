@@ -1,0 +1,47 @@
+name: Protected Study Lab
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - index.html
+      - question-bank-v3.js
+      - study-explanations.js
+      - scripts/build-protected-site.mjs
+concurrency:
+  group: protected-pages
+  cancel-in-progress: false
+permissions:
+  contents: read
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build and verify encrypted page
+        run: node scripts/build-protected-site.mjs
+        env:
+          SITE_PASSWORD: ${{ secrets.SITE_PASSWORD }}
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: _protected_site
+          retention-days: 1
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy encrypted website
+        id: deployment
+        uses: actions/deploy-pages@v4
